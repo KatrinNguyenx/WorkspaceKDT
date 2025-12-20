@@ -1,0 +1,43 @@
+METHODIK
+Diese Studie folgt einem quantitativ-experimentellen Ansatz, um die Leistungsfähigkeit verschiedener neuronaler Netzwerkarchitekturen auf dem CIFAR-10 Datensatz zu evaluieren. Der Fokus liegt dabei auf dem systematischen Vergleich zwischen Multi-Layer Perceptrons (MLP) und Convolutional Neural Networks (CNN) sowie der Analyse von Regularisierungstechniken.
+3.1 Datensatz und Vorverarbeitung
+Als Datengrundlage dient der CIFAR-10 Datensatz, der aus 60.000 RGB-Farbbildern in einer Auflösung von 32×32 Pixeln besteht, unterteilt in 10 disjunkte Klassen. Für die Experimente wurde ein fixer Split von 40.000 Bildern für das Training und 10.000 Bildern für die Validierung verwendet, während weitere 10.000 Bilder als held-out Testset dienten.
+Um die Konvergenz der Modelle zu begünstigen, wurde eine Standardisierung der Eingabedaten vorgenommen. Hierbei wurden die Farbkanäle anhand der globalen Statistiken des Datensatzes (Mittelwert: [0.491, 0.482, 0.447]; Standardabweichung: [0.247, 0.243, 0.262]) normalisiert. Das Training erfolgte in Batches der Größe 128.
+3.2 Architektur-Design
+Es wurden vier primäre Architekturen implementiert, um den Übergang von flachen zu tiefen und von vollvernetzten zu faltenden Strukturen abzubilden:
+Architektur A (Simple MLP): Ein flaches Netzwerk mit einem Hidden-Layer (variable Breite: 64 bis 512 Neuronen). Diese Architektur dient als Baseline, um die Grenzen flacher Repräsentationen aufzuzeigen.
+Architektur B (Deep MLP): Ein tiefes, vollvernetztes Netzwerk mit drei Hidden-Layers (256 → 128 → 64 Neuronen). Ziel ist die Untersuchung, ob bloße Tiefe ohne räumliche Induktion die Performance steigert.
+Architektur C (Simple CNN): Ein einfaches CNN mit einer Convolutional-Layer (32 Filter, 3×3 Kernel), gefolgt von Max-Pooling. Dies führt das Konzept der lokalen Konnektivität und Parameter-Sharing ein.
+Architektur D (Deeper CNN): Ein tieferes CNN mit zwei Convolutional-Blöcken (32 und 64 Filter), jeweils integriert mit Batch Normalization und Dropout, gefolgt von einem dichten Klassifikationskopf.
+3.3 Trainingssetup und Hyperparameter
+Alle Modelle wurden über 15 Epochen trainiert, wobei der Cross-Entropy Loss als Zielfunktion diente. Als Optimierungsalgorithmus kam Adam zum Einsatz. Zur Gewährleistung der Reproduzierbarkeit wurden alle Zufallsgeneratoren (Seed: 42) fixiert. Die Experimente umfassten zudem eine Sensitivitätsanalyse der Learning Rate (eta in {0.1, 0.01, 0.001, 0.0001}) sowie der Dropout-Rate (p in {0.0, 0.2, 0.3, 0.5}).
+ERGEBNISSE
+Die quantitativen Ergebnisse der Experimente zeigen deutliche Leistungsunterschiede zwischen den Architekturparadigmen.
+4.1 Einfluss von Tiefe und Breite bei MLPs
+Die Untersuchung der MLPs (Architekturen A und B) zeigte, dass eine Erhöhung der Modellbreite nur bedingt zu Leistungssteigerungen führt. Während die Test-Genauigkeit beim Anstieg von 64 auf 256 Neuronen von 51,36 % auf 54,01 % stieg, führte eine weitere Verbreiterung auf 512 Neuronen zu einer Stagnation. Das tiefe MLP (Architektur B) erzielte mit einer Test-Genauigkeit von 54,65 % das beste Ergebnis unter den vollvernetzten Modellen, wobei es signifikant weniger Parameter (~828k) benötigte als das breiteste flache Modell (~1.6M).
+4.2 Vergleich MLP vs. CNN
+Der Wechsel von vollvernetzten zu faltenden Architekturen führte zu einem signifikanten Leistungssprung. Bereits das einfache CNN (Architektur C) übertraf das beste MLP deutlich und erreichte eine Test-Genauigkeit von 66,47 %. Das tiefere CNN (Architektur D) steigerte die Performance weiter auf 75,44 %. Tabelle 1 fasst die besten Ergebnisse der Architekturen zusammen.
+Tabelle 1: Vergleich der besten Konfigurationen pro Architektur
+| Architektur | Parameter | Beste Val Acc | Test Acc |
+|---|---|---|---|
+| Deep MLP | 828.490 | 55,82 % | 54,65 % |
+| Simple CNN | 1.050.890 | 66,38 % | 66,47 % |
+| Deeper CNN | 1.070.986 | 75,43 % | 75,44 % |
+4.3 Analyse der Regularisierung
+In Experiment 3 wurde der Einfluss von Regularisierungstechniken auf das Deeper CNN untersucht. Ohne Regularisierung (Dropout 0.0, keine Batch Norm) wies das Modell ein starkes Overfitting auf, charakterisiert durch eine hohe Diskrepanz zwischen Trainings- und Validierungsgenauigkeit (Gap ~20 %).
+Die Einführung von Batch Normalization (BN) reduzierte diesen Generalisierungs-Gap drastisch auf ca. 6 %. Die Kombination aus BN und Dropout 0.2 erwies sich als optimal und lieferte die höchste gemessene Test-Genauigkeit von 75,55 % (siehe Analyse Learning Rate). Höhere Dropout-Raten (0.5) führten zu Underfitting und einer reduzierten Genauigkeit von 72,26 %.
+4.4 Hyperparameter-Sensitivität
+Die Analyse der Learning Rate bestätigte $\eta = 0.001$ als optimalen Wert für den Adam-Optimierer (Test Acc: 75,55 %). Eine aggressive Learning Rate von $\eta = 0.1$ führte zur Divergenz des Modells (Test Acc: 10,00 %), während $\eta = 0.0001$ eine zu langsame Konvergenz zeigte (Test Acc: 71,78 %).
+
+DISKUSSION
+Die Ergebnisse verdeutlichen die fundamentale Überlegenheit von Convolutional Neural Networks bei der Verarbeitung bildbasierter Daten.
+Architektonische Effizienz:
+Der Vergleich zeigt, dass MLPs – unabhängig von Tiefe oder Breite – an einer Obergrenze von ca. 55 % Genauigkeit stagnieren. Dies lässt sich darauf zurückführen, dass MLPs durch das "Flattening" der Eingabedaten die räumliche Struktur und lokale Korrelationen der Pixel zerstören. CNNs hingegen nutzen durch Faltungskerne (Kernels) die translationale Invarianz, was bereits bei ähnlicher Parameteranzahl zu einer um ca. 12 Prozentpunkte höheren Genauigkeit führte (Simple CNN vs. Deep MLP).
+Bedeutung der Regularisierung:
+Die Experimente unterstreichen, dass mit zunehmender Tiefe des Modells (Deeper CNN) Regularisierung unverzichtbar wird. Batch Normalization fungierte hierbei nicht nur als Beschleuniger des Trainings, sondern als primärer Faktor zur Reduktion des Generalisierungsfehlers (Gap-Reduktion von ~18,5 % auf ~6 %). Dies deckt sich mit der Theorie, dass BN die "Internal Covariate Shift" Problematik abmildert und die Loss-Landschaft glättet.
+Hyperparameter-Stabilität:
+Die hohe Sensitivität gegenüber der Learning Rate (Totalausfall bei 0.1) demonstriert die Notwendigkeit sorgfältigen Tunings. Der beobachtete optimale Bereich um 0.001 ist konsistent mit Standard-Heuristiken für den Adam-Optimierer.
+SCHLUSSFOLGERUNG
+Diese Studie untersuchte den Einfluss von Architektur und Hyperparametern auf die Klassifikation von CIFAR-10 Bildern. Es konnte gezeigt werden, dass die Einführung von Faltungsschichten (Convolutional Layers) der entscheidende Faktor für die Modellleistung ist, weit bedeutender als die bloße Skalierung der Netzwerkgröße bei MLPs.
+Die beste gefundene Konfiguration – ein tiefes CNN mit Batch Normalization und einer Dropout-Rate von 0.2 bei einer Learning Rate von 0.001 – erreichte eine Test-Genauigkeit von 75,55 %. Zukünftige Arbeiten könnten untersuchen, ob tiefere ResNet-Architekturen oder Data Augmentation die Generalisierungsfähigkeit weiter steigern können, da auch das beste Modell noch eine leichte Tendenz zum Overfitting aufwies.
+

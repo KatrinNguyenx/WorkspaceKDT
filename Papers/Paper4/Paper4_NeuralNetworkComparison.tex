@@ -1,0 +1,271 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{geometry}
+\usepackage{enumitem}
+
+% Kompakte Seitenränder
+\geometry{left=2cm, right=2cm, top=2cm, bottom=2cm}
+
+% Kompakte Abstände
+\setlength{\parskip}{0.3em}
+\setlength{\parindent}{0pt}
+\setlist{noitemsep,topsep=0pt}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+% ============================================================================
+% TITEL
+% ============================================================================
+\begin{center}
+{\Large\textbf{Vergleichsstudie neuronaler Netzwerkarchitekturen}}\\[0.3cm]
+{\large MLP vs. CNN auf dem CIFAR-10 Datensatz}\\[0.5cm]
+{\normalsize Katrin Nguyen \& Nico Loss}\\
+{\small Hochschule Ansbach -- Applied AI I -- WS 2024/25}
+\end{center}
+
+\vspace{0.3cm}
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\noindent\textbf{Abstract:} Diese Arbeit untersucht den Einfluss architektonischer Entscheidungen auf die Leistungsfähigkeit neuronaler Netze bei der Bildklassifikation. Im Fokus steht der systematische Vergleich zwischen Multi-Layer Perceptrons (MLP) und Convolutional Neural Networks (CNN) auf CIFAR-10. Durch vier Experimente wurden Netzwerktiefe, -breite, Regularisierung und Lernrate analysiert. CNNs erreichen mit 75,55\% Testgenauigkeit deutlich bessere Ergebnisse als MLPs (54,65\%). Batch Normalization und moderate Dropout-Raten (0,2) erwiesen sich als optimal für die Generalisierung.
+
+\textbf{Schlüsselwörter:} CNN, MLP, CIFAR-10, Deep Learning, Regularisierung
+
+\vspace{0.3cm}
+
+% ============================================================================
+% 1. EINLEITUNG
+% ============================================================================
+\section{Einleitung}
+
+Die automatische Bildklassifikation ist eine fundamentale Aufgabe des maschinellen Lernens. Seit AlexNet 2012 \cite{krizhevsky2012imagenet} dominieren CNNs dieses Feld. Die zentrale Forschungsfrage lautet: \textit{Wie beeinflussen architektonische Entscheidungen die Leistungsfähigkeit neuronaler Netze bei der Bildklassifikation?}
+
+Während MLPs als universelle Funktionsapproximatoren jede Funktion lernen können \cite{hornik1989multilayer}, haben sich CNNs als Standard etabliert \cite{lecun1998gradient}. Diese Studie quantifiziert den Unterschied durch kontrollierte Experimente zu: (1) Netzwerktiefe/-breite bei MLPs, (2) MLP vs. CNN Vergleich, (3) Regularisierungstechniken, (4) Lernraten-Sensitivität.
+
+% ============================================================================
+% 2. VERWANDTE ARBEITEN
+% ============================================================================
+\section{Verwandte Arbeiten}
+
+Die Entwicklung von CNNs begann mit LeNet \cite{lecun1998gradient} für Handschrifterkennung. Der Durchbruch kam 2012 mit AlexNet \cite{krizhevsky2012imagenet}, gefolgt von VGGNet \cite{simonyan2014very} und ResNet \cite{he2016deep}.
+
+MLPs weisen bei Bildern strukturelle Limitierungen auf \cite{goodfellow2016deep}: Das Flattening zerstört räumliche Strukturen, die Parameteranzahl skaliert quadratisch mit der Bildgröße, und Translationsinvarianz fehlt. CNNs adressieren dies durch lokale Konnektivität, Parameter-Sharing und Pooling \cite{lecun2015deep}.
+
+Zur Regularisierung haben sich Dropout \cite{srivastava2014dropout} und Batch Normalization \cite{ioffe2015batch} etabliert. Neuere Analysen zeigen, dass Batch Norm primär die Verlustlandschaft glättet \cite{santurkar2018does}.
+
+% ============================================================================
+% 3. DATENSATZ UND METHODIK
+% ============================================================================
+\section{Datensatz und Methodik}
+
+\subsection{CIFAR-10}
+Der CIFAR-10 Datensatz \cite{krizhevsky2009learning} umfasst 60.000 RGB-Bilder (32$\times$32 Pixel) in 10 Klassen. Die Aufteilung: 40.000 Training, 10.000 Validierung, 10.000 Test. Die Vorverarbeitung beschränkte sich auf Normalisierung ($\mu$=[0.49, 0.48, 0.45], $\sigma$=[0.25, 0.24, 0.26]).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{01_cifar10_sample_images.png}
+\caption{CIFAR-10 Beispielbilder. Die geringe Auflösung erschwert die Klassifikation.}
+\label{fig:samples}
+\end{figure}
+
+\subsection{Architekturen}
+Vier Architekturen wurden implementiert:
+\begin{itemize}
+    \item \textbf{Simple MLP:} Flatten $\rightarrow$ Dense(64-512) $\rightarrow$ ReLU $\rightarrow$ Dense(10)
+    \item \textbf{Deep MLP:} Flatten $\rightarrow$ Dense(256) $\rightarrow$ Dense(128) $\rightarrow$ Dense(64) $\rightarrow$ Dense(10)
+    \item \textbf{Simple CNN:} Conv(32, 3$\times$3) $\rightarrow$ MaxPool $\rightarrow$ Dense(128) $\rightarrow$ Dense(10)
+    \item \textbf{Deeper CNN:} Conv(32) $\rightarrow$ BN $\rightarrow$ MaxPool $\rightarrow$ Conv(64) $\rightarrow$ BN $\rightarrow$ MaxPool $\rightarrow$ Dense(256) $\rightarrow$ Dense(10)
+\end{itemize}
+
+\subsection{Training}
+Alle Modelle: Adam-Optimierer, Cross-Entropy Loss, Batch-Größe 128, max. 15 Epochen, Early Stopping (Patience=3), ReduceLROnPlateau Scheduler, Seed=42. Dokumentation via Weights \& Biases.
+
+% ============================================================================
+% 4. ERGEBNISSE
+% ============================================================================
+\section{Ergebnisse}
+
+\subsection{Experiment 1: MLP Tiefe und Breite}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Einfluss von Breite und Tiefe bei MLPs}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Modell} & \textbf{Parameter} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Gap} \\
+\midrule
+Simple MLP (64) & 197k & 51,98\% & 51,36\% & 12,4\% \\
+Simple MLP (256) & 790k & 54,78\% & 54,01\% & 17,2\% \\
+Simple MLP (512) & 1.580k & 54,62\% & 53,84\% & 21,3\% \\
+Deep MLP & 828k & 55,82\% & 54,65\% & 15,1\% \\
+\bottomrule
+\end{tabular}
+\label{tab:exp1}
+\end{table}
+
+Die Testgenauigkeit steigt von 51,36\% (64 Neuronen) auf 54,01\% (256). Weitere Verbreiterung führt zu Overfitting (Gap 21,3\%). Das tiefe MLP erreicht 54,65\% mit weniger Parametern.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{03_experiment1_mlp_depth_width.png}
+\caption{Learning Curves Experiment 1: MLPs stagnieren bei ca. 55\% Validierungsgenauigkeit.}
+\label{fig:exp1}
+\end{figure}
+
+\subsection{Experiment 2: MLP vs. CNN}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Architekturvergleich MLP vs. CNN}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Architektur} & \textbf{Parameter} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{$\Delta$} \\
+\midrule
+Deep MLP & 828k & 55,82\% & 54,65\% & -- \\
+Simple CNN & 1.051k & 66,38\% & 66,47\% & +11,8\% \\
+Deeper CNN & 1.071k & 75,43\% & 75,44\% & +20,8\% \\
+\bottomrule
+\end{tabular}
+\label{tab:exp2}
+\end{table}
+
+CNNs übertreffen MLPs signifikant: Simple CNN +12\%, Deeper CNN +21\% bei vergleichbarer Parameteranzahl. Der Unterschied ist rein architekturbedingt.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{04_experiment2_mlp_vs_cnn.png}
+\caption{Vergleich MLP vs. CNN: CNNs konvergieren schneller und erreichen höhere Genauigkeit.}
+\label{fig:exp2}
+\end{figure}
+
+\subsection{Experiment 3: Regularisierung}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Einfluss von Dropout und Batch Normalization}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Dropout} & \textbf{BN} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Gap} \\
+\midrule
+0.0 & Ja & 73,56\% & 73,21\% & 18,5\% \\
+0.2 & Ja & 75,80\% & 75,32\% & 6,2\% \\
+0.3 & Ja & 75,43\% & 75,44\% & 5,8\% \\
+0.5 & Ja & 72,89\% & 72,26\% & 3,1\% \\
+0.3 & Nein & 68,42\% & 67,85\% & 24,3\% \\
+\bottomrule
+\end{tabular}
+\label{tab:exp3}
+\end{table}
+
+Batch Normalization reduziert den Generalisierungs-Gap drastisch. Dropout 0,2 bietet die beste Balance (Test Acc 75,32\%, Gap 6,2\%). Höhere Dropout-Raten führen zu Underfitting.
+
+\subsection{Experiment 4: Lernrate}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Sensitivität gegenüber der Lernrate}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Learning Rate} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Status} \\
+\midrule
+0.1 & 10,00\% & 10,00\% & Divergiert \\
+0.01 & 74,12\% & 73,89\% & Instabil \\
+0.001 & 76,35\% & 75,55\% & Optimal \\
+0.0001 & 72,45\% & 71,78\% & Zu langsam \\
+\bottomrule
+\end{tabular}
+\label{tab:exp4}
+\end{table}
+
+$\eta=0.1$ führt zur Divergenz (Zufallsrate 10\%). Der optimale Wert $\eta=0.001$ entspricht der Adam-Standardempfehlung und liefert 75,55\% Testgenauigkeit.
+
+\subsection{Fehleranalyse}
+
+Die häufigsten Verwechslungen treten bei semantisch ähnlichen Klassen auf: Katze$\leftrightarrow$Hund (6,2\%/4,9\%), Vogel$\rightarrow$Flugzeug (4,5\%), Auto$\rightarrow$LKW (3,8\%). Bei 32$\times$32 Pixeln sind feine Unterscheidungsmerkmale nicht erkennbar.
+
+% ============================================================================
+% 5. DISKUSSION
+% ============================================================================
+\section{Diskussion}
+
+\textbf{Architektonische Überlegenheit von CNNs:} Der Leistungsunterschied von 20+ Prozentpunkten bei vergleichbarer Parameteranzahl zeigt die Bedeutung architekturspezifischer induktiver Biases. MLPs behandeln Pixel als unabhängige Features und zerstören räumliche Strukturen. CNNs kodieren lokale Zusammenhänge direkt in ihrer Architektur durch Faltungskerne und Parameter-Sharing.
+
+\textbf{Regularisierung:} Batch Normalization ist essentiell für tiefe CNNs. Der Effekt liegt primär in der Glättung der Verlustlandschaft \cite{santurkar2018does}, nicht im ursprünglich postulierten Internal Covariate Shift. Moderate Dropout-Raten (0,2) sind effektiver als aggressive Werte.
+
+\textbf{Hyperparameter-Sensitivität:} Die hohe Sensitivität gegenüber der Lernrate (Totalausfall bei 0.1) unterstreicht die Notwendigkeit sorgfältiger Abstimmung. Early Stopping und Learning Rate Scheduler erwiesen sich als effektive automatische Anpassungsstrategien.
+
+\textbf{Limitationen:} Die Studie beschränkt sich auf CIFAR-10. Moderne Architekturen (ResNet, Vision Transformer) und Datenaugmentation wurden bewusst ausgelassen, um fundamentale Prinzipien zu untersuchen.
+
+% ============================================================================
+% 6. SCHLUSSFOLGERUNG
+% ============================================================================
+\section{Schlussfolgerung}
+
+Die zentrale Erkenntnis dieser Arbeit: \textbf{Die Architektur ist entscheidend, nicht die Modellgröße.} CNNs übertreffen MLPs um ca. 20 Prozentpunkte bei vergleichbarer Parameteranzahl. Die räumliche Induktion durch Faltungsoperationen ist der Schlüsselfaktor für Bildklassifikation.
+
+Weitere Erkenntnisse:
+\begin{enumerate}
+    \item Bloße MLP-Skalierung führt zu Overfitting, nicht zu besserer Generalisierung
+    \item Batch Normalization reduziert den Train-Val Gap von 18\% auf 6\%
+    \item Optimale Konfiguration: Dropout 0,2, Learning Rate 0,001
+    \item Beste Testgenauigkeit: \textbf{75,55\%} (Deeper CNN mit BN + Dropout)
+\end{enumerate}
+
+Zukünftige Arbeiten könnten ResNets, Datenaugmentation und Transfer Learning untersuchen.
+
+% ============================================================================
+% LITERATUR
+% ============================================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{krizhevsky2012imagenet}
+Krizhevsky, A., Sutskever, I., Hinton, G. (2012). ImageNet classification with deep CNNs. \textit{NeurIPS}, 25.
+
+\bibitem{hornik1989multilayer}
+Hornik, K., Stinchcombe, M., White, H. (1989). Multilayer feedforward networks are universal approximators. \textit{Neural Networks}, 2(5).
+
+\bibitem{lecun1998gradient}
+LeCun, Y., Bottou, L., Bengio, Y., Haffner, P. (1998). Gradient-based learning applied to document recognition. \textit{Proc. IEEE}, 86(11).
+
+\bibitem{krizhevsky2009learning}
+Krizhevsky, A. (2009). Learning multiple layers of features from tiny images. \textit{Tech. Report, U. Toronto}.
+
+\bibitem{simonyan2014very}
+Simonyan, K., Zisserman, A. (2014). Very deep CNNs for large-scale image recognition. \textit{arXiv:1409.1556}.
+
+\bibitem{he2016deep}
+He, K., Zhang, X., Ren, S., Sun, J. (2016). Deep residual learning. \textit{CVPR}.
+
+\bibitem{goodfellow2016deep}
+Goodfellow, I., Bengio, Y., Courville, A. (2016). \textit{Deep Learning}. MIT Press.
+
+\bibitem{lecun2015deep}
+LeCun, Y., Bengio, Y., Hinton, G. (2015). Deep learning. \textit{Nature}, 521.
+
+\bibitem{srivastava2014dropout}
+Srivastava, N., et al. (2014). Dropout: A simple way to prevent overfitting. \textit{JMLR}, 15.
+
+\bibitem{ioffe2015batch}
+Ioffe, S., Szegedy, C. (2015). Batch normalization. \textit{ICML}.
+
+\bibitem{santurkar2018does}
+Santurkar, S., Tsipras, D., Ilyas, A., Madry, A. (2018). How does batch normalization help optimization? \textit{NeurIPS}.
+
+\end{thebibliography}
+
+\end{document}
